@@ -1,0 +1,23 @@
+{
+  "name": "pi-codex-fast",
+  "version": "0.1.0",
+  "description": "pi extension for Codex fast and ultra-fast tiers, and Claude fast mode.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "codex",
+    "claude",
+    "fast-mode"
+  ],
+  "files": [
+    "README.md",
+    "extensions/"
+  ],
+  "pi": {
+    "extensions": ["./extensions/fast-mode.ts"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}
