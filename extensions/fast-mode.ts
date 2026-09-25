@@ -1,6 +1,3 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 // Turns on a faster inference tier for a model turn.
@@ -13,10 +10,9 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 //   fast      -> request field speed: "fast" plus beta header fast-mode-2026-02-01
 //   ultrafast -> no ultra-fast tier exists for Claude, so it stays inactive
 //
-// The mode is stored in pi settings under the key "pi-fast.mode".
+// The mode is kept in memory for the current session only.
 
 const STATUS_KEY = "pi-fast";
-const SETTINGS_KEY = "pi-fast";
 const CLAUDE_FAST_BETA = "fast-mode-2026-02-01";
 
 type SpeedMode = "off" | "fast" | "ultrafast";
@@ -30,17 +26,17 @@ type SpeedPlan = {
 };
 
 // Codex reasoning model families that support the faster tiers.
-// OpenAI documents fast mode for the GPT-5.4, GPT-5.5, and GPT-5.6 families.
+// Keep explicit support for Astra alongside the GPT-5.4–5.6 families.
 function isCodexSpeedModel(provider: string, modelId: string): boolean {
   if (provider !== "openai-codex" && provider !== "openai") return false;
   if (modelId.includes("spark")) return false; // Codex-Spark is its own fast model.
-  return /^gpt-5\.(4|5|6)(-|$)/.test(modelId);
+  return modelId === "gpt-6-astra" || /^gpt-5\.(4|5|6)(-|$)/.test(modelId);
 }
 
 // Claude models that support fast mode.
 function isClaudeFastModel(provider: string, modelId: string): boolean {
   if (provider !== "anthropic") return false;
-  return modelId === "claude-opus-5" || modelId === "claude-opus-4-8";
+  return modelId === "claude-opus-5-5" || modelId === "claude-opus-5" || modelId === "claude-opus-4-8";
 }
 
 // Maps the active mode and model to a concrete request change.
@@ -76,47 +72,6 @@ function asObject(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-function globalSettingsPath(): string {
-  const base = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
-  return join(base, "settings.json");
-}
-
-function projectSettingsPath(cwd: string): string {
-  return join(cwd, ".pi", "settings.json");
-}
-
-async function readSettings(path: string): Promise<Record<string, unknown>> {
-  try {
-    const content = await readFile(path, "utf8");
-    return asObject(JSON.parse(content)) ?? {};
-  } catch (error) {
-    if (asObject(error)?.code === "ENOENT") return {};
-    throw error;
-  }
-}
-
-function modeFromSettings(settings: Record<string, unknown>): SpeedMode | undefined {
-  const section = asObject(settings[SETTINGS_KEY]);
-  const mode = section?.mode;
-  if (mode === "off" || mode === "fast" || mode === "ultrafast") return mode;
-  return undefined;
-}
-
-async function loadPersistedMode(cwd: string): Promise<SpeedMode | undefined> {
-  const globalMode = modeFromSettings(await readSettings(globalSettingsPath()));
-  const projectMode = modeFromSettings(await readSettings(projectSettingsPath(cwd)));
-  return projectMode ?? globalMode;
-}
-
-async function persistMode(mode: SpeedMode): Promise<void> {
-  const path = globalSettingsPath();
-  const settings = await readSettings(path);
-  const section = asObject(settings[SETTINGS_KEY]) ?? {};
-  settings[SETTINGS_KEY] = { ...section, mode };
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(settings, null, 2)}\n`);
-}
-
 function modeLabel(mode: SpeedMode): string {
   if (mode === "fast") return "Fast";
   if (mode === "ultrafast") return "Ultra-fast";
@@ -125,16 +80,6 @@ function modeLabel(mode: SpeedMode): string {
 
 export default function fastModeExtension(pi: ExtensionAPI): void {
   let speedMode: SpeedMode = "off";
-  let writeQueue: Promise<void> = Promise.resolve();
-
-  function persistState(mode: SpeedMode, ctx: ExtensionContext): void {
-    writeQueue = writeQueue.catch(() => undefined).then(() => persistMode(mode));
-    void writeQueue.catch((error) => {
-      if (!ctx.hasUI) return;
-      const message = error instanceof Error ? error.message : String(error);
-      ctx.ui.notify(`pi-fast: could not write settings: ${message}`, "warning");
-    });
-  }
 
   function updateStatus(ctx: ExtensionContext): void {
     if (!ctx.hasUI) return;
@@ -163,11 +108,10 @@ export default function fastModeExtension(pi: ExtensionAPI): void {
     ctx.ui.notify(`${label} mode on but inactive for ${model}.`, "info");
   }
 
-  function setMode(mode: SpeedMode, ctx: ExtensionContext, options?: { persist?: boolean; notify?: boolean }): void {
+  function setMode(mode: SpeedMode, ctx: ExtensionContext): void {
     speedMode = mode;
-    if (options?.persist !== false) persistState(mode, ctx);
     updateStatus(ctx);
-    if (options?.notify !== false) notifyState(ctx);
+    notifyState(ctx);
   }
 
   // "on" / "off" / "status" / "" (toggle) for one mode.
@@ -189,19 +133,9 @@ export default function fastModeExtension(pi: ExtensionAPI): void {
     setMode(speedMode === mode ? "off" : mode, ctx);
   }
 
-  async function reloadState(ctx: ExtensionContext, options?: { includeStartupFlag?: boolean }): Promise<void> {
+  function reloadState(ctx: ExtensionContext, includeStartupFlag: boolean): void {
     speedMode = "off";
-    try {
-      const persisted = await loadPersistedMode(ctx.cwd);
-      if (persisted !== undefined) speedMode = persisted;
-    } catch (error) {
-      if (ctx.hasUI) {
-        const message = error instanceof Error ? error.message : String(error);
-        ctx.ui.notify(`pi-fast: could not load settings: ${message}`, "warning");
-      }
-    }
-
-    if (options?.includeStartupFlag) {
+    if (includeStartupFlag) {
       // --ultra-fast wins if both flags are passed.
       if (pi.getFlag("fast") === true) speedMode = "fast";
       if (pi.getFlag("ultra-fast") === true) speedMode = "ultrafast";
@@ -245,23 +179,12 @@ export default function fastModeExtension(pi: ExtensionAPI): void {
     },
   });
 
-  pi.on("session_start", async (_event, ctx) => {
-    await reloadState(ctx, { includeStartupFlag: true });
+  pi.on("session_start", (event, ctx) => {
+    reloadState(ctx, event.reason === "startup");
   });
 
   pi.on("model_select", async (_event, ctx) => {
     updateStatus(ctx);
-  });
-
-  pi.on("before_provider_headers", (event, ctx) => {
-    if (speedMode === "off") return;
-    const plan = planForContext(speedMode, ctx);
-    if (!plan?.betaHeader) return;
-    const existing = event.headers["anthropic-beta"];
-    event.headers["anthropic-beta"] =
-      typeof existing === "string" && existing.length > 0
-        ? `${existing},${plan.betaHeader}`
-        : plan.betaHeader;
   });
 
   pi.on("before_provider_request", (event, ctx) => {
@@ -270,6 +193,12 @@ export default function fastModeExtension(pi: ExtensionAPI): void {
     if (!plan) return;
     const payload = asObject(event.payload);
     if (payload === null) return;
-    return { ...payload, ...plan.payloadPatch };
+    const patched = { ...payload, ...plan.payloadPatch };
+    if (plan.betaHeader) {
+      // The Anthropic SDK turns betas into a header. Preserve Pi's auth and tool betas.
+      const betas = Array.isArray(payload.betas) ? payload.betas : [];
+      patched.betas = [...new Set([...betas, plan.betaHeader])];
+    }
+    return patched;
   });
 }
