@@ -35,7 +35,8 @@ provider `openai`), the extension sets the OpenAI `service_tier` request field:
 - Ultra-fast mode sets `service_tier: "ultrafast"`.
 
 Supported models: `gpt-5.4`, `gpt-5.5`, `gpt-5.6-sol`, `gpt-5.6-terra`,
-`gpt-5.6-luna`, `gpt-6-astra`, `gpt-6.1-sol`.
+`gpt-5.6-luna`, `gpt-6-astra`, `gpt-6.1-sol`. `gpt-6-luna` supports fast mode
+only.
 
 OpenAI renamed Priority processing to Fast mode. `priority` is the working
 value for fast mode on the ChatGPT authentication path. Fast mode charges
@@ -56,6 +57,42 @@ Your Anthropic account must have fast-mode access. The extension appends the
 fast-mode flag to the prepared request's `betas` list. The Anthropic SDK converts
 that list to the `anthropic-beta` header, preserving Pi's authentication and tool
 flags. This avoids replacing those flags through a separate header override.
+
+## Cost estimates
+
+For new assistant responses, the extension replaces Pi's cost estimate with the
+rates below when it requests a listed tier. These are user-supplied prices in US
+dollars per million tokens, not verified billing data. Actual charges remain
+under the provider's control.
+
+| Tier | Model | Context | Input | Cached input | Cache writes | Output |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Fast | `gpt-6-astra` | Short | 20 | 2 | 25 | 100 |
+| Fast | `gpt-6-astra` | Long | 40 | 4 | 50 | 150 |
+| Fast | `gpt-6.1-sol` | Short | 4 | 0.20 | 5 | 20 |
+| Fast | `gpt-6.1-sol` | Long | 8 | 0.40 | 10 | 30 |
+| Fast | `gpt-6-luna` | Short | 0.20 | 0.02 | 0.25 | 1 |
+| Fast | `gpt-6-luna` | Long | 0.40 | 0.04 | 0.50 | 1.50 |
+| Ultra-fast | `gpt-6-astra` | Short | 60 | 6 | 75 | 300 |
+| Ultra-fast | `gpt-6-astra` | Long | 120 | 12 | 150 | 450 |
+
+Long context means **more than 272,000 prompt tokens**, including cached input
+and cache writes. At exactly 272,000 tokens, short-context rates apply. Output
+tokens do not affect this threshold. The selected rates apply to the whole
+response, not just the tokens above the threshold.
+
+When a Responses stream reports its service tier, that tier takes precedence
+over the requested tier. Otherwise, the estimate uses the requested tier.
+For default, unknown, or unpriced tiers and models, Pi's existing estimate stays
+unchanged. In particular, this extension has no ultrafast price for Sol.
+
+Costs update when the assistant response ends and are saved in the session.
+Changing the mode during a response does not change that response's estimate.
+Token counts, shared model prices, and earlier session messages stay unchanged.
+These estimates do not cover separate background or tool-owned model calls.
+Cache refreshes cannot replace the active response's pricing. If requests overlap
+before the assistant message starts, the extension keeps Pi's existing estimate
+because the request hooks do not expose request IDs.
 
 ## Inactive modes
 
