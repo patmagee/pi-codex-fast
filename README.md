@@ -35,7 +35,7 @@ provider `openai`), the extension sets the OpenAI `service_tier` request field:
 - Ultra-fast mode sets `service_tier: "ultrafast"`.
 
 Supported models: `gpt-5.4`, `gpt-5.5`, `gpt-5.6-sol`, `gpt-5.6-terra`,
-`gpt-5.6-luna`, `gpt-6-astra`.
+`gpt-5.6-luna`, `gpt-6-astra`, `gpt-6.1-sol`.
 
 OpenAI renamed Priority processing to Fast mode. `priority` is the working
 value for fast mode on the ChatGPT authentication path. Fast mode charges

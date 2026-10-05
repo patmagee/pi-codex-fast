@@ -4,7 +4,7 @@
   "description": "pi extension for Codex fast and ultra-fast tiers, and Claude fast mode.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs"
   },
   "keywords": [
     "pi-package",
