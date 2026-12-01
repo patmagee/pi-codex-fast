@@ -35,8 +35,8 @@ provider `openai`), the extension sets the OpenAI `service_tier` request field:
 - Ultra-fast mode sets `service_tier: "ultrafast"`.
 
 Supported models: `gpt-5.4`, `gpt-5.5`, `gpt-5.6-sol`, `gpt-5.6-terra`,
-`gpt-5.6-luna`, `gpt-6-astra`, `gpt-6.1-sol`. `gpt-6-luna` supports fast mode
-only.
+`gpt-5.6-luna`, `gpt-6-astra`, `gpt-6.1-sol`, and `gpt-6.2-sol`. `gpt-6-luna`
+supports fast mode only.
 
 OpenAI renamed Priority processing to Fast mode. `priority` is the working
 value for fast mode on the ChatGPT authentication path. Fast mode charges
@@ -96,9 +96,9 @@ because the request hooks do not expose request IDs.
 
 ## Inactive modes
 
-A mode can be on but inactive when the current model does not support it. The
-footer then shows the mode with `(inactive)`, and the request is left
-unchanged. Switch to a supported model to make the mode take effect.
+A mode can be on but inactive when the extension does not support it for the
+current model. The footer shows `(inactive)`, and the extension leaves the
+request unchanged. Switch to a supported model to use the mode.
 
 ## Session scope
 

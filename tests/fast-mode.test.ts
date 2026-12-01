@@ -42,7 +42,7 @@ async function requestFor(provider: string, id: string, mode = "fast") {
 }
 
 for (const provider of ["openai-codex", "openai"]) {
-  for (const id of ["gpt-6-astra", "gpt-5.6-luna", "gpt-5.5", "gpt-5.4-mini"]) {
+  for (const id of ["gpt-6.2-sol", "gpt-6-astra", "gpt-5.6-luna", "gpt-5.5", "gpt-5.4-mini"]) {
     test(`${provider}/${id} requests fast processing`, async () => {
       const result = await requestFor(provider, id);
       assert.equal(result.payload.service_tier, "priority");
@@ -50,6 +50,13 @@ for (const provider of ["openai-codex", "openai"]) {
       assert.equal(result.payload.model, id);
     });
   }
+
+  test(`${provider}/gpt-6.2-sol requests ultra-fast processing`, async () => {
+    const result = await requestFor(provider, "gpt-6.2-sol", "ultrafast");
+    assert.equal(result.payload.service_tier, "ultrafast");
+    assert.equal(result.status, "Ultra-fast");
+    assert.equal(result.payload.model, "gpt-6.2-sol");
+  });
 }
 
 for (const id of ["claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"]) {
