@@ -64,8 +64,7 @@ type SpeedPlan = {
 function isCodexSpeedModel(provider: string, modelId: string): boolean {
   if (provider !== "openai-codex" && provider !== "openai") return false;
   if (modelId.includes("spark")) return false; // Codex-Spark is its own fast model.
-  return modelId === "gpt-6.2-sol" || modelId === "gpt-6.1-sol" || modelId === "gpt-6-astra" ||
-    /^gpt-5\.(4|5|6)(-|$)/.test(modelId);
+  return /^gpt-\d+(?:\.\d+)*-(sol|astra)$/.test(modelId) || /^gpt-5\.(4|5|6)(-|$)/.test(modelId);
 }
 
 // Claude models that support fast mode.

@@ -92,6 +92,8 @@ for (const tier of ["priority", "ultrafast", "default", "flex", "unknown"]) {
 
 for (const [model, mode, provider] of [
   ["gpt-6.1-sol", "ultrafast", "openai-codex"],
+  ["gpt-7.1-sol", "fast", "openai-codex"],
+  ["gpt-6.2-astra", "ultrafast", "openai-codex"],
   ["gpt-6-luna", "ultrafast", "openai-codex"],
   ["gpt-5.5", "fast", "openai-codex"],
   ["gpt-6.1-sol", "off", "openai-codex"],
